@@ -1,0 +1,115 @@
+<!-- ... existing code ... -->
+          <!-- Service Date -->
+          <div class="sm:col-span-4">
+            <label for="svc-date" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 flex items-center justify-between gap-1">
+              <span>تاریخ سرویس</span>
+              <span id="svc-date-shamsi" class="text-[10px] font-bold text-cyan-700 dark:text-cyan-300 tabular-nums"></span>
+            </label>
+            <input id="svc-date" type="date" dir="ltr" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+          <!-- Reminder Interval -->
+<!-- ... existing code ... -->
+      function addMonthsISO(dateStr, months) {
+        if (!months || months <= 0) return '';
+        const d = new Date(dateStr || todayISO());
+        d.setMonth(d.getMonth() + Number(months));
+        return d.toISOString().slice(0, 10);
+      }
+
+      function toShamsi(dateStr) {
+        if (!dateStr) return '-';
+        const clean = String(dateStr).slice(0, 10);
+        const parts = clean.split('-').map(Number);
+        let d;
+        if (parts.length === 3 && parts[0] > 1900 && !parts.some(Number.isNaN)) {
+          d = new Date(parts[0], parts[1] - 1, parts[2]);
+        } else {
+          d = new Date(dateStr);
+        }
+        if (Number.isNaN(d.getTime())) return String(dateStr);
+        try {
+          return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }).format(d);
+        } catch (e) {
+          // Pure JS Gregorian-to-Jalali fallback for older browsers
+          let gy = d.getFullYear(), gm = d.getMonth() + 1, gd = d.getDate();
+          const gdm = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+          let jy = (gy <= 1600) ? 0 : 979;
+          gy -= (gy <= 1600) ? 621 : 1600;
+          let gy2 = (gm > 2) ? (gy + 1) : gy;
+          let days = (365 * gy) + Math.floor((gy2 + 3) / 4) - Math.floor((gy2 + 99) / 100) + Math.floor((gy2 + 399) / 400) - 80 + gd + gdm[gm - 1];
+          jy += 33 * Math.floor(days / 12053);
+          days %= 12053;
+          jy += 4 * Math.floor(days / 1461);
+          days %= 1461;
+          jy += Math.floor((days - 1) / 365);
+          if (days > 365) days = (days - 1) % 365;
+          const jm = (days < 186) ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
+          const jd = 1 + ((days < 186) ? (days % 31) : ((days - 186) % 30));
+          const pad = n => String(n).padStart(2, '0');
+          return `${jy}/${pad(jm)}/${pad(jd)}`.replace(/\d/g, ch => '۰۱۲۳۴۵۶۷۸۹'[Number(ch)]);
+        }
+      }
+
+      function updateServiceDateShamsi() {
+        const val = document.getElementById('svc-date').value || todayISO();
+        const el = document.getElementById('svc-date-shamsi');
+        if (el) el.textContent = toShamsi(val);
+      }
+
+      function fmt(n) {
+<!-- ... existing code ... -->
+      function buildReminderMessage(r) {
+        const p = state.profile || {};
+        const fullTitle = [r.title, r.name].filter(Boolean).join(' ').trim();
+        const brandPart = p.brand ? `\n${p.brand}` : '';
+        const techPart = p.techName ? ` (${p.techName})` : '';
+        const phonePart = p.phone ? ` | تماس: ${p.phone}` : '';
+        return `سلام ${fullTitle}،\nزمان سرویس دوره‌ای دستگاه تصفیه آب شما (سررسید: ${toShamsi(r.nextDate)}، سرویس قبلی: ${toShamsi(r.date)}) فرا رسیده است.\nبرای هماهنگی زمان مناسب در خدمتم.${brandPart}${techPart}${phonePart}`;
+      }
+<!-- ... existing code ... -->
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-extrabold">${fullTitle} ${r.mode === 'cafe' ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 mr-1">کافه</span>' : ''}</div>
+                  <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">تماس: ${r.phone || '-'} · سررسید: ${toShamsi(r.nextDate)}</div>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums ${statusCls}">${statusText}</span>
+              </div>
+<!-- ... existing code ... -->
+        sel.innerHTML = filtered.map(r => {
+          const fullTitle = [r.title, r.name].filter(Boolean).join(' ');
+          return `<option value="${r.invoiceNo}">#${r.invoiceNo} — ${fullTitle} (${toShamsi(r.date)}) — ${fmt(r.total)} ت</option>`;
+        }).join('');
+<!-- ... existing code ... -->
+        document.getElementById('sheet-brand').textContent = p.brand || 'سرویس‌یار RO';
+        document.getElementById('sheet-tech-meta').textContent = [p.techName, p.phone, p.city].filter(Boolean).join(' · ');
+        document.getElementById('sheet-no').textContent = `#${r.invoiceNo}`;
+        document.getElementById('sheet-date').textContent = toShamsi(r.date);
+        document.getElementById('sheet-next').textContent = r.nextDate ? toShamsi(r.nextDate) : 'تعیین نشده';
+
+        document.getElementById('sheet-customer').textContent = [r.title, r.name].filter(Boolean).join(' ') || '-';
+<!-- ... existing code ... -->
+      ['diag-tds-out', 'diag-psi-tank', 'diag-psi-pump'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateDiagnostics);
+      });
+
+      document.getElementById('svc-date').addEventListener('change', updateServiceDateShamsi);
+      document.getElementById('svc-date').addEventListener('input', updateServiceDateShamsi);
+
+      ['svc-discount', 'svc-fuel'].forEach(id => {
+<!-- ... existing code ... -->
+        const headers = ['شماره فاکتور', 'تاریخ', 'حالت', 'عنوان', 'مشتری', 'تماس', 'آدرس', 'مدل', 'جمع کل', 'خرید قطعات', 'هزینه ایاب', 'تخفیف', 'سود خالص', 'پرداخت', 'سرویس بعدی', 'TDS ورودی', 'TDS خروجی', 'باد مخزن', 'فشار پمپ', 'توضیحات فنی'];
+        const rows = [headers.join(',')].concat(state.records.map(r => [
+          r.invoiceNo, toShamsi(r.date), r.mode, r.title || '', r.name, r.phone, r.address, r.model,
+          r.total, r.partsCost, r.fuel || 0, r.discount || 0, r.profit, r.payment, r.nextDate ? toShamsi(r.nextDate) : '',
+          r.tdsIn || '', r.tdsOut || '', r.tank || '', r.pump || '', r.notes || ''
+        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+<!-- ... existing code ... -->
+      // Boot
+      document.getElementById('svc-date').value = todayISO();
+      updateServiceDateShamsi();
+      applyTheme();
+<!-- ... existing code ... -->
